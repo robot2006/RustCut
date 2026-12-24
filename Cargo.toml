@@ -1,0 +1,28 @@
+[package]
+name = "rustcut"
+version = "1.0.0"
+edition = "2021"
+description = "RustCut — Precision Media Forge"
+
+[features]
+default = []
+bundled = []
+
+[dependencies]
+eframe = "0.29"
+rfd = "0.15"
+dirs = "5.0"
+serde_json = "1.0"
+image = { version = "0.24", features = ["png"] }
+rodio = "0.19"
+
+[build-dependencies]
+winres = "0.1"
+
+[[bin]]
+name = "RustCut"
+path = "src/main.rs"
+
+[profile.release]
+strip = true
+lto = true

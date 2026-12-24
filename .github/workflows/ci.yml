@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build-and-test:
+    name: Build & test (Windows x64)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run tests
+        run: cargo test --locked --all-targets
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Package Windows artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\docs | Out-Null
+          Copy-Item "target\release\RustCut.exe" "dist\RustCut.exe"
+          Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md dist
+          Copy-Item "docs\screenshot-en.png", "docs\screenshot-hu.png" "dist\docs"
+          Compress-Archive -Path "dist\RustCut.exe", "dist\README.md", "dist\LICENSE", "dist\THIRD_PARTY_NOTICES.md", "dist\docs" -DestinationPath "dist\RustCut-windows-x64.zip" -Force
+          $hash = (Get-FileHash "dist\RustCut.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  RustCut.exe" | Set-Content "dist\SHA256SUMS.txt" -Encoding utf8
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: RustCut-windows-x64
+          path: |
+            dist/RustCut-windows-x64.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30

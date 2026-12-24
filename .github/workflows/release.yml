@@ -1,0 +1,63 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  release:
+    name: Build & publish release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+
+      - name: Run tests
+        run: cargo test --locked --all-targets
+
+      - name: Build release binary
+        run: cargo build --release --locked
+
+      - name: Package release assets
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          New-Item -ItemType Directory -Force dist\docs | Out-Null
+          Copy-Item "target\release\RustCut.exe" "dist\RustCut.exe"
+          Copy-Item README.md, LICENSE, THIRD_PARTY_NOTICES.md dist
+          Copy-Item "docs\screenshot-en.png", "docs\screenshot-hu.png" "dist\docs"
+          Compress-Archive -Path "dist\RustCut.exe", "dist\README.md", "dist\LICENSE", "dist\THIRD_PARTY_NOTICES.md", "dist\docs" -DestinationPath "dist\RustCut-$tag-windows-x64.zip" -Force
+          $hash = (Get-FileHash "dist\RustCut.exe" -Algorithm SHA256).Hash.ToLower()
+          "$hash  RustCut.exe" | Set-Content "dist\SHA256SUMS.txt" -Encoding utf8
+
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $assets = @(
+            "dist\RustCut-$tag-windows-x64.zip",
+            "dist\RustCut.exe",
+            "dist\SHA256SUMS.txt"
+          )
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @assets --repo $env:GITHUB_REPOSITORY --clobber
+          } else {
+            gh release create $tag @assets --repo $env:GITHUB_REPOSITORY --title "RustCut $tag" --generate-notes
+          }

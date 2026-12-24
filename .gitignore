@@ -1,0 +1,20 @@
+# Build output
+/target
+
+# Local binaries and debug symbols (use Releases or build from source)
+/RustCut.exe
+/bin/
+*.pdb
+*.rs.bk
+
+# Local runtime files
+*.log
+error_log.txt
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
